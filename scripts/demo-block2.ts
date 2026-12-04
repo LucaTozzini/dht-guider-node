@@ -113,10 +113,16 @@ try {
   }
   summary.queries = queryResults;
 
-  // 4. Query server (ephemeral port) backed by the real index.
-  const server = await createQueryServer({ search: (q) => search(db, q) }, 0);
-  console.log(`Query server listening on 127.0.0.1:${server.port}`);
-  summary.queryServerPort = server.port;
+  // 4. Two query servers (ephemeral ports) backed by the real index, one
+  // per guider. They need distinct ports: two announces of the same
+  // host:port collapse into a single endpoint in the DHT's peer store.
+  const index = { search: (q: string) => search(db, q) };
+  const server = await createQueryServer(index, 0);
+  const server2 = await createQueryServer(index, 0);
+  console.log(
+    `Query servers listening on 127.0.0.1:${server.port} and 127.0.0.1:${server2.port}`,
+  );
+  summary.queryServerPorts = [server.port, server2.port];
 
   // 5. Local test net: two guiders announce, client finds them.
   // A discovery failure must not skip the remote-query check: fall back
@@ -142,7 +148,7 @@ try {
     });
     nodes = [a, b, c];
     await announceGuider(a, server.port);
-    await announceGuider(b, server.port);
+    await announceGuider(b, server2.port);
     const t0 = performance.now();
     let found = await findGuiders(c, { timeoutMs: 30_000, maxPeers: 10 });
     if (found.length < 2) {
@@ -177,23 +183,24 @@ try {
   const via = discovered[0]
     ? "discovered guider"
     : "server directly (discovery failed)";
+  // Use the first query that had local hits, so the remote query shows
+  // real results whatever the catalogue contains.
+  const remoteQuery =
+    allQueries.find((q) => search(db, q).length > 0) ?? allQueries[0];
   const q0 = performance.now();
-  const remoteHits = await queryGuider(
-    target.host,
-    target.port,
-    "ubuntu desktop",
-  );
+  const remoteHits = await queryGuider(target.host, target.port, remoteQuery);
   const remoteMs = performance.now() - q0;
   console.log(
-    `Remote query "ubuntu desktop" via ${via} ${target.host}:${target.port}: ${remoteHits.length} results in ${remoteMs.toFixed(0)} ms`,
+    `Remote query "${remoteQuery}" via ${via} ${target.host}:${target.port}: ${remoteHits.length} results in ${remoteMs.toFixed(0)} ms`,
   );
   summary.remoteQuery = {
+    query: remoteQuery,
     via,
     endpoint: `${target.host}:${target.port}`,
     count: remoteHits.length,
     ms: Math.round(remoteMs),
   };
-  await server.close();
+  await Promise.all([server.close(), server2.close()]);
 } catch (err) {
   console.error(`DEMO FAILED: ${(err as Error).message}`);
   failed = true;
