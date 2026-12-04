@@ -35,11 +35,15 @@ function startSeeder(echoHash: string): Promise<number> {
 }
 
 describe("fetchMetadata", () => {
-  it("downloads and verifies a torrent's name from a peer", async () => {
+  it("downloads and verifies a torrent's metadata from a peer", async () => {
     const port = await startSeeder(infoHash);
     await expect(
       fetchMetadata(infoHash, { host: "127.0.0.1", port }),
-    ).resolves.toBe("Big Buck Bunny");
+    ).resolves.toEqual({
+      name: "Big Buck Bunny",
+      files: [{ path: "Big Buck Bunny", size: 1000 }],
+      totalSize: 1000,
+    });
   });
 
   it("rejects a peer that answers for a different torrent", async () => {

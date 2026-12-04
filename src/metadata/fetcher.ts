@@ -3,7 +3,7 @@ import { connect } from "node:net";
 import type { PeerAddress } from "bittorrent-dht";
 import Wire from "bittorrent-protocol";
 import utMetadata, { type UtMetadata } from "ut_metadata";
-import { MetadataError, parseInfoDict } from "./parse.js";
+import { MetadataError, parseInfo, type ParsedInfo } from "./parse.js";
 
 export type FetchFailReason =
   | "connect_failed"
@@ -31,14 +31,14 @@ export interface FetchOptions {
 
 /**
  * Connect to one peer over TCP and download the torrent's info dictionary
- * with BEP 9 (ut_metadata). Resolves with the verified torrent name, or
- * rejects with a FetchError saying why.
+ * with BEP 9 (ut_metadata). Resolves with the verified torrent metadata
+ * (name, file list, total size), or rejects with a FetchError saying why.
  */
 export function fetchMetadata(
   infoHash: string,
   peer: PeerAddress,
   { timeoutMs = 10_000 }: FetchOptions = {},
-): Promise<string> {
+): Promise<ParsedInfo> {
   return new Promise((resolve, reject) => {
     let connected = false;
     let settled = false;
@@ -48,14 +48,14 @@ export function fetchMetadata(
     wire.use(utMetadata());
     const ext = (wire as unknown as { ut_metadata: UtMetadata }).ut_metadata;
 
-    const finish = (err: FetchError | null, name?: string) => {
+    const finish = (err: FetchError | null, info?: ParsedInfo) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       wire.destroy();
       socket.destroy();
       if (err) reject(err);
-      else resolve(name!);
+      else resolve(info!);
     };
     const fail = (reason: FetchFailReason) => finish(new FetchError(reason));
     const lost = () => fail(connected ? "closed" : "connect_failed");
@@ -90,7 +90,7 @@ export function fetchMetadata(
       // ut_metadata verifies against the hash the *peer* echoed; check
       // against our own hash too, on the raw bytes.
       try {
-        finish(null, parseInfoDict(ext.metadata!, infoHash));
+        finish(null, parseInfo(ext.metadata!, infoHash));
       } catch (err) {
         fail(err instanceof MetadataError ? err.reason : "malformed");
       }

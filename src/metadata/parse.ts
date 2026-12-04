@@ -7,14 +7,30 @@ export class MetadataError extends Error {
   }
 }
 
+export interface TorrentFile {
+  path: string;
+  size: number;
+}
+
+export interface ParsedInfo {
+  name: string;
+  files: TorrentFile[];
+  totalSize: number;
+}
+
 const utf8 = new TextDecoder("utf-8"); // replaces invalid bytes with U+FFFD
 
 /**
  * Verify a raw bencoded info dictionary against the info hash we asked
- * for, and extract the torrent's name. The info hash is by definition the
- * SHA-1 of these exact bytes, so a match proves the metadata is genuine.
+ * for, and extract the torrent's name, file list and total size. The info
+ * hash is by definition the SHA-1 of these exact bytes, so a match proves
+ * the metadata is genuine.
+ *
+ * Single-file torrents carry one `length` alongside the name; multi-file
+ * torrents list their files under `files`, each with a `path` (array of
+ * components) and a `length`.
  */
-export function parseInfoDict(raw: Uint8Array, infoHash: string): string {
+export function parseInfo(raw: Uint8Array, infoHash: string): ParsedInfo {
   const digest = createHash("sha1").update(raw).digest("hex");
   if (digest !== infoHash.toLowerCase()) {
     throw new MetadataError("hash_mismatch");
@@ -33,7 +49,47 @@ export function parseInfoDict(raw: Uint8Array, infoHash: string): string {
   if (!(name instanceof Uint8Array) || name.length === 0) {
     throw new MetadataError("no_name");
   }
-  return utf8.decode(name).trim() || "(unnamed)";
+  const decodedName = utf8.decode(name).trim() || "(unnamed)";
+
+  const filesValue = info.files;
+  if (filesValue !== undefined) {
+    if (!Array.isArray(filesValue)) throw new MetadataError("malformed");
+    const files = filesValue.map((entry) => {
+      if (!isDict(entry)) throw new MetadataError("malformed");
+      const components = entry["path.utf-8"] ?? entry.path;
+      if (!Array.isArray(components)) throw new MetadataError("malformed");
+      const parts = components.map((part) => {
+        if (!(part instanceof Uint8Array)) {
+          throw new MetadataError("malformed");
+        }
+        return utf8.decode(part);
+      });
+      const length = entry.length;
+      if (typeof length !== "number") throw new MetadataError("malformed");
+      return { path: parts.join("/"), size: length };
+    });
+    return {
+      name: decodedName,
+      files,
+      totalSize: files.reduce((sum, f) => sum + f.size, 0),
+    };
+  }
+
+  const length = info.length;
+  if (typeof length !== "number") throw new MetadataError("malformed");
+  return {
+    name: decodedName,
+    files: [{ path: decodedName, size: length }],
+    totalSize: length,
+  };
+}
+
+/**
+ * Verify a raw bencoded info dictionary and extract just the torrent's
+ * name. Kept for callers that only need the name.
+ */
+export function parseInfoDict(raw: Uint8Array, infoHash: string): string {
+  return parseInfo(raw, infoHash).name;
 }
 
 function isDict(v: BencodeValue): v is { [key: string]: BencodeValue } {
