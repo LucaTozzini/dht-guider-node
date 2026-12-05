@@ -117,20 +117,35 @@ export function createFetchQueue(
       for (const peer of peers.slice(0, peersPerHash)) {
         if (stopped) return;
         try {
-          const name = await fetchMetadata(infoHash, peer, {
+          const meta = await fetchMetadata(infoHash, peer, {
             timeoutMs: fetchTimeoutMs,
           });
           const ms = Date.now() - start;
-          if (isBlocked?.(name)) {
+          if (isBlocked?.(meta.name)) {
             // Remember it so the sampler's repeats don't refetch it.
             counts.filtered++;
             failedUntil.set(infoHash, Date.now() + failedTtlMs);
-            onResult?.({ ok: false, infoHash, reason: "filtered", name, ms });
+            onResult?.({
+              ok: false,
+              infoHash,
+              reason: "filtered",
+              name: meta.name,
+              ms,
+            });
             return;
           }
-          store.add({ infoHash, name, addedAt: Date.now() });
+          const now = Date.now();
+          store.add({
+            infoHash,
+            name: meta.name,
+            addedAt: now,
+            files: meta.files,
+            totalSize: meta.totalSize,
+            firstSeen: now,
+            lastSeen: now,
+          });
           counts.fetched++;
-          onResult?.({ ok: true, infoHash, name, ms });
+          onResult?.({ ok: true, infoHash, name: meta.name, ms });
           return;
         } catch (err) {
           reason = err instanceof FetchError ? err.reason : "malformed";

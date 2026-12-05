@@ -14,6 +14,16 @@ const SCHEMA = `
   ) STRICT, WITHOUT ROWID;
 `;
 
+// Inverted index for keyword search: one row per (token, torrent) pair.
+// No FTS5 — plain table, AND queries over tokens, ranked in the query.
+const KEYWORD_INDEX_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS keyword_index (
+    token     TEXT NOT NULL,
+    info_hash TEXT NOT NULL,
+    PRIMARY KEY (token, info_hash)
+  ) WITHOUT ROWID;
+`;
+
 /**
  * Open (or create) the catalogue database and apply the schema.
  * Pass ":memory:" for a throwaway database, e.g. in tests.
@@ -26,5 +36,32 @@ export function openCatalogue(file: string): CatalogueDb {
   // script, the sqlite3 CLI) reads the same file.
   db.pragma("journal_mode = WAL");
   db.exec(SCHEMA);
+  migrate(db);
   return db;
+}
+
+/**
+ * Columns / tables added after the first schema version. Idempotent: each
+ * step checks whether it is already applied, so opening an existing
+ * database (e.g. from the crawler on Luca's machine) never fails or
+ * duplicates anything.
+ */
+function migrate(db: CatalogueDb): void {
+  const existing = new Set(
+    db
+      .prepare("PRAGMA table_info(catalogue)")
+      .all()
+      .map((row) => (row as { name: string }).name),
+  );
+  const addColumn = (name: string, definition: string) => {
+    if (!existing.has(name)) {
+      db.exec(`ALTER TABLE catalogue ADD COLUMN ${definition}`);
+    }
+  };
+  // files is a JSON array of {path, size}; total_size is its sum.
+  addColumn("files", "files TEXT");
+  addColumn("total_size", "total_size INTEGER NOT NULL DEFAULT 0");
+  addColumn("first_seen", "first_seen INTEGER");
+  addColumn("last_seen", "last_seen INTEGER");
+  db.exec(KEYWORD_INDEX_SCHEMA);
 }
