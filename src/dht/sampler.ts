@@ -34,6 +34,11 @@ export interface SamplerOptions {
    * lookups that turn hashes into catalogue entries.
    */
   shouldPause?: () => boolean;
+  /**
+   * Called for sampled hashes already in the catalogue. BEP 51 samples
+   * are hashes a node stores peers for, so the torrent is not dead.
+   */
+  onAlive?: (infoHash: string) => void;
 }
 
 export interface SamplerCounts {
@@ -75,6 +80,7 @@ export function startSampler(
     maxFrontier = 10_000,
     minRevisitMs = 5 * 60 * 1000,
     shouldPause,
+    onAlive,
   }: SamplerOptions = {},
 ): Sampler {
   const rpc = (dht as unknown as { _rpc: KRpc })._rpc;
@@ -132,8 +138,12 @@ export function startSampler(
       for (let i = 0; i + 20 <= samples.length; i += 20) {
         counts.samples++;
         const infoHash = samples.subarray(i, i + 20).toString("hex");
-        if (store.has(infoHash)) counts.known++;
-        else onSighting({ infoHash, source: "sample_infohashes" });
+        if (store.has(infoHash)) {
+          counts.known++;
+          onAlive?.(infoHash);
+        } else {
+          onSighting({ infoHash, source: "sample_infohashes" });
+        }
       }
     }
 

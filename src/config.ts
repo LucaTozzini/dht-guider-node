@@ -27,6 +27,21 @@ export interface Config {
     >
   >;
   sampler: Required<Pick<SamplerOptions, "queriesPerSecond">>;
+  guider: {
+    /** Serve queries and announce on the guider key (default true). */
+    enabled: boolean;
+    /** TCP port of the query server; also the port announced. */
+    queryPort: number;
+    announceIntervalMs: number;
+    maxResults: number;
+    maxLineBytes: number;
+  };
+  freshness: {
+    recheckAfterMs: number;
+    deadAfterMs: number;
+    intervalMs: number;
+    batchSize: number;
+  };
 }
 
 /**
@@ -65,6 +80,31 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     sampler: {
       queriesPerSecond: int(env, "GN_SAMPLER_QPS", 10, 1),
     },
+    guider: {
+      enabled: bool(env, "GN_GUIDER", true),
+      queryPort: int(env, "GN_QUERY_PORT", 6882, 0, 65535),
+      announceIntervalMs: int(env, "GN_ANNOUNCE_INTERVAL_MS", 15 * MIN, 1000),
+      maxResults: int(env, "GN_QUERY_MAX_RESULTS", 100, 1),
+      maxLineBytes: int(env, "GN_QUERY_MAX_LINE_BYTES", 4096, 64),
+    },
+    freshness: freshness(env),
+  };
+}
+
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
+
+function freshness(env: NodeJS.ProcessEnv): Config["freshness"] {
+  const recheckAfterMs = int(env, "GN_RECHECK_AFTER_MS", 6 * HOUR, 1000);
+  const deadAfterMs = int(env, "GN_DEAD_AFTER_MS", 48 * HOUR, 1000);
+  if (deadAfterMs < recheckAfterMs) {
+    throw new Error("GN_DEAD_AFTER_MS must be >= GN_RECHECK_AFTER_MS");
+  }
+  return {
+    recheckAfterMs,
+    deadAfterMs,
+    intervalMs: int(env, "GN_RECHECK_INTERVAL_MS", MIN, 1000),
+    batchSize: int(env, "GN_RECHECK_BATCH", 5, 0),
   };
 }
 

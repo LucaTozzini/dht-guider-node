@@ -39,3 +39,48 @@ export function findGuiders(
 ): Promise<PeerAddress[]> {
   return findPeers(dht, guiderKey(), opts);
 }
+
+export interface GuiderAnnouncer {
+  readonly counts: { announced: number; failed: number };
+  stop(): void;
+}
+
+/**
+ * Announce as a guider now and every `intervalMs` after (default 15
+ * min). Mainline nodes forget announced peers after about 30 minutes,
+ * so a guider that stops re-announcing drops out of discovery on its
+ * own: that is how a guider leaving is noticed. `onResult` gets each
+ * attempt's outcome, e.g. for logging.
+ */
+export function startGuiderAnnouncer(
+  dht: DHT,
+  port: number,
+  intervalMs = 15 * 60 * 1000,
+  onResult?: (err: Error | null) => void,
+): GuiderAnnouncer {
+  const counts = { announced: 0, failed: 0 };
+  let stopped = false;
+  const announce = () => {
+    announceGuider(dht, port).then(
+      () => {
+        if (stopped) return;
+        counts.announced++;
+        onResult?.(null);
+      },
+      (err: Error) => {
+        if (stopped) return;
+        counts.failed++;
+        onResult?.(err);
+      },
+    );
+  };
+  announce();
+  const timer = setInterval(announce, intervalMs);
+  timer.unref();
+  const stop = () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+  dht.once("close", stop);
+  return { counts, stop };
+}

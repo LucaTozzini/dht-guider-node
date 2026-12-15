@@ -63,5 +63,15 @@ function migrate(db: CatalogueDb): void {
   addColumn("total_size", "total_size INTEGER NOT NULL DEFAULT 0");
   addColumn("first_seen", "first_seen INTEGER");
   addColumn("last_seen", "last_seen INTEGER");
+  // Rows from before the crawler wrote these: their only sighting is
+  // the fetch itself.
+  db.exec(
+    "UPDATE catalogue SET first_seen = added_at WHERE first_seen IS NULL",
+  );
+  db.exec("UPDATE catalogue SET last_seen = added_at WHERE last_seen IS NULL");
+  // Freshness rechecks pick the least recently seen rows.
+  db.exec(
+    "CREATE INDEX IF NOT EXISTS catalogue_last_seen ON catalogue (last_seen)",
+  );
   db.exec(KEYWORD_INDEX_SCHEMA);
 }

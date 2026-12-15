@@ -40,6 +40,9 @@ export interface FetchQueueCounts {
   filtered: number;
   /** Gave up, by the last peer's failure reason. */
   failed: Partial<Record<FailReason, number>>;
+  /** BEP 9 TCP traffic over all fetch attempts, successful or not. */
+  fetchBytesIn: number;
+  fetchBytesOut: number;
 }
 
 export type FetchResult =
@@ -92,6 +95,12 @@ export function createFetchQueue(
     fetched: 0,
     filtered: 0,
     failed: {},
+    fetchBytesIn: 0,
+    fetchBytesOut: 0,
+  };
+  const onTraffic = (bytesIn: number, bytesOut: number) => {
+    counts.fetchBytesIn += bytesIn;
+    counts.fetchBytesOut += bytesOut;
   };
 
   /** In-flight hashes and the peers we already know for them. */
@@ -119,6 +128,7 @@ export function createFetchQueue(
         try {
           const meta = await fetchMetadata(infoHash, peer, {
             timeoutMs: fetchTimeoutMs,
+            onTraffic,
           });
           const ms = Date.now() - start;
           if (isBlocked?.(meta.name)) {

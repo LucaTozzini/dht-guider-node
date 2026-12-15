@@ -157,4 +157,29 @@ describe("query protocol", () => {
       blackHole.close();
     }
   }, 10_000);
+
+  it("returns at most maxResults hits", async () => {
+    server = await createQueryServer(stubIndex, 0, { maxResults: 1 });
+
+    const hits = await queryGuider("127.0.0.1", server.port, "ubuntu");
+    expect(hits.map((h) => h.name)).toEqual(["Ubuntu Desktop 24.04 LTS"]);
+  });
+
+  it("disconnects a client whose line exceeds maxLineBytes", async () => {
+    server = await createQueryServer(stubIndex, 0, { maxLineBytes: 64 });
+
+    const socket = connect(server.port, "127.0.0.1");
+    try {
+      const closed = new Promise<void>((resolve) =>
+        socket.on("close", () => resolve()),
+      );
+      socket.write("x".repeat(1000));
+      expect(JSON.parse(await readLine(socket))).toMatchObject({
+        error: expect.stringMatching(/longer than 64 bytes/),
+      });
+      await closed;
+    } finally {
+      socket.destroy();
+    }
+  });
 });

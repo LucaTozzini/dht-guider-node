@@ -22,6 +22,21 @@ Project website (logbook, updates, results): https://lucatozzini.github.io/dht-g
 | Nov 7-20, 2026       | Simulation under churn: catalogue coverage, query latency, one vs. several guiders             | Upcoming |
 | Nov 21 - Dec 4, 2026 | Freshness rechecks, cross-checking between guiders, final integration, report and demo         | Upcoming |
 
+## Running a guider
+
+`npm run dev` starts the full node: it joins the Mainline DHT, crawls (BEP 51 sampling plus incoming announces), fetches metadata with BEP 9, and indexes each torrent the moment it is stored. It also serves keyword queries over TCP on `GN_QUERY_PORT` (default 6882) and announces itself under the guider key every 15 minutes. Settings are in [.env.example](.env.example).
+
+- **Search** tokenizes names in any script. CJK names (no spaces between words) are indexed as character bigrams, so any two-character substring finds them.
+- **Freshness.** Announces and BEP 51 samples of a catalogued torrent refresh its `last_seen`. Entries unseen for 6 hours get a get_peers recheck, and an entry with no peers that has been unseen for 48 hours is removed. Torrents tracked only by trackers, with no peers on the DHT, look dead to this check.
+- **Query server limits.** A request line can be at most 4 KiB (a longer one closes the connection), and a query returns at most 100 hits.
+- **Stats line** (every minute) reports the stale-entry rate (rechecks that found no peers), the DHT and BEP 9 traffic, and the overhead per catalogue update (queries and bytes per insert, removal or `last_seen` refresh, and per new entry).
+
+Measurement scripts:
+
+- `npx tsx scripts/coverage.ts <db> <db> [...] [-- query...]` compares the catalogues of several guiders. It reports how much of their union one, two or more guiders cover, overall and for each query.
+- `npx tsx scripts/churn-live.ts [rounds] [roundSeconds] [meanLifetimeMin]` runs a churn test on the real Mainline DHT. Guiders join and leave at random while a client keeps discovering and querying them. Results go to [simulation/churn-live-results.md](simulation/churn-live-results.md).
+- `npx tsx simulation/churn.ts [seed]` is the offline churn simulation.
+
 ## Evaluation
 
 Two cross-checked methods:

@@ -33,11 +33,16 @@ export interface Harvester {
  * already in the catalogue to `onSighting`. Repeats of the same hash are
  * passed on too; deduping in-flight hashes is the fetch queue's job,
  * since it knows what is pending or recently failed.
+ *
+ * Announces of hashes already in the catalogue go to `onAlive`: a peer
+ * just said it has the torrent, so it is not dead. (A get_peers query
+ * only says someone is looking for it, so it doesn't count.)
  */
 export function startHarvester(
   dht: DHT,
   store: Pick<CatalogueStore, "has">,
   onSighting: (sighting: HashSighting) => void,
+  onAlive?: (infoHash: string) => void,
 ): Harvester {
   const counts: HarvesterCounts = { announces: 0, getPeers: 0, known: 0 };
 
@@ -47,6 +52,7 @@ export function startHarvester(
     const infoHash = hash.toString("hex");
     if (store.has(infoHash)) {
       counts.known++;
+      if (source === "announce_peer") onAlive?.(infoHash);
       return;
     }
     onSighting(peer ? { infoHash, source, peer } : { infoHash, source });

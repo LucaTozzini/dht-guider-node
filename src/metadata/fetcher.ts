@@ -27,6 +27,8 @@ const PEER_ID = Buffer.concat([Buffer.from("-GN0001-"), randomBytes(12)]);
 export interface FetchOptions {
   /** Give up on this peer after this long (default 10s). */
   timeoutMs?: number;
+  /** Called once with the TCP bytes this fetch read and wrote, success or not. */
+  onTraffic?: (bytesIn: number, bytesOut: number) => void;
 }
 
 /**
@@ -37,7 +39,7 @@ export interface FetchOptions {
 export function fetchMetadata(
   infoHash: string,
   peer: PeerAddress,
-  { timeoutMs = 10_000 }: FetchOptions = {},
+  { timeoutMs = 10_000, onTraffic }: FetchOptions = {},
 ): Promise<ParsedInfo> {
   return new Promise((resolve, reject) => {
     let connected = false;
@@ -52,6 +54,7 @@ export function fetchMetadata(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      onTraffic?.(socket.bytesRead, socket.bytesWritten);
       wire.destroy();
       socket.destroy();
       if (err) reject(err);

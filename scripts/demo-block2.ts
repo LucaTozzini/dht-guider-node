@@ -116,7 +116,7 @@ try {
   // 4. Two query servers (ephemeral ports) backed by the real index, one
   // per guider. They need distinct ports: two announces of the same
   // host:port collapse into a single endpoint in the DHT's peer store.
-  const index = { search: (q: string) => search(db, q) };
+  const index = { search: (q: string, n: number) => search(db, q, n) };
   const server = await createQueryServer(index, 0);
   const server2 = await createQueryServer(index, 0);
   console.log(

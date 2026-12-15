@@ -32,6 +32,25 @@ export interface CatalogueStore {
   get(infoHash: string): CatalogueItem | undefined;
   /** All rows, in info-hash order. */
   all(): CatalogueItem[];
+  /** Delete a row. Returns false if it wasn't stored. */
+  remove(infoHash: string): boolean;
+  /**
+   * Record fresh sightings: set last_seen to `at` for every stored hash
+   * in `infoHashes` (unknown hashes are ignored). One transaction.
+   * Returns how many rows changed.
+   */
+  touch(infoHashes: Iterable<string>, at: number): number;
+  /**
+   * Up to `limit` hashes last seen before `before`, oldest first: the
+   * candidates for a freshness recheck.
+   */
+  staleSince(
+    before: number,
+    limit: number,
+  ): Array<{
+    infoHash: string;
+    lastSeen: number;
+  }>;
 }
 
 interface CatalogueRow {
@@ -78,6 +97,28 @@ export function createStore(db: CatalogueDb): CatalogueStore {
   const allStmt = db.prepare<[], CatalogueRow>(
     `SELECT ${COLUMNS} FROM catalogue ORDER BY info_hash`,
   );
+  const removeStmt = db.prepare<[string]>(
+    "DELETE FROM catalogue WHERE info_hash = ?",
+  );
+  // Never move last_seen backwards (a recheck result can arrive after a
+  // newer sighting).
+  const touchStmt = db.prepare<[number, string, number]>(
+    "UPDATE catalogue SET last_seen = ? WHERE info_hash = ? AND last_seen < ?",
+  );
+  const touchAll = db.transaction((hashes: Iterable<string>, at: number) => {
+    let changed = 0;
+    for (const hash of hashes) {
+      changed += touchStmt.run(at, hash.toLowerCase(), at).changes;
+    }
+    return changed;
+  });
+  const staleStmt = db.prepare<
+    [number, number],
+    { info_hash: string; last_seen: number }
+  >(
+    `SELECT info_hash, last_seen FROM catalogue
+     WHERE last_seen < ? ORDER BY last_seen LIMIT ?`,
+  );
 
   return {
     has: (infoHash) => hasStmt.get(infoHash.toLowerCase()) !== undefined,
@@ -105,5 +146,11 @@ export function createStore(db: CatalogueDb): CatalogueStore {
       return row === undefined ? undefined : rowToItem(row);
     },
     all: () => allStmt.all().map(rowToItem),
+    remove: (infoHash) => removeStmt.run(infoHash.toLowerCase()).changes > 0,
+    touch: (infoHashes, at) => touchAll(infoHashes, at),
+    staleSince: (before, limit) =>
+      staleStmt
+        .all(before, limit)
+        .map((r) => ({ infoHash: r.info_hash, lastSeen: r.last_seen })),
   };
 }

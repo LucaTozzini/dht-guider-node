@@ -1,13 +1,17 @@
 import { openCatalogue } from "./catalogue/db.js";
-import { createStore } from "./catalogue/store.js";
+import { createSeenWriter, startRechecker } from "./catalogue/freshness.js";
+import { createIndexedStore, ensureIndex, search } from "./catalogue/index.js";
 import { type Config, loadConfig } from "./config.js";
+import { startGuiderAnnouncer } from "./dht/discovery.js";
 import { startHarvester } from "./dht/harvester.js";
-import { startNode, stopNode } from "./dht/node.js";
+import { findPeers, startNode, stopNode } from "./dht/node.js";
 import { startSampler } from "./dht/sampler.js";
+import { countTraffic } from "./dht/traffic.js";
 import { createLogger, flushLogger, type Logger } from "./log.js";
 import { createNameFilter } from "./metadata/filter.js";
 import { createFetchQueue } from "./metadata/queue.js";
-import { startStats } from "./stats.js";
+import { createQueryServer } from "./query/server.js";
+import { type StatsSources, startStats } from "./stats.js";
 
 // Pause sampling once the fetch backlog is this full.
 const SAMPLER_PAUSE_FRACTION = 0.75;
@@ -69,7 +73,16 @@ async function main(log: Logger, config: Config): Promise<void> {
   cleanups.push(() => {
     db.close();
   });
-  const store = createStore(db);
+  // Writes go through the indexed store, so the keyword index follows
+  // every insert and removal while the crawler runs.
+  const store = createIndexedStore(db);
+  const indexStart = Date.now();
+  const rebuilt = ensureIndex(db);
+  log.info({
+    event: "index_ready",
+    rebuilt,
+    ms: Date.now() - indexStart,
+  });
 
   const dht = await startNode({
     port: config.port,
@@ -78,6 +91,7 @@ async function main(log: Logger, config: Config): Promise<void> {
     concurrency: config.dhtConcurrency,
   });
   cleanups.push(() => stopNode(dht, config.stateFile));
+  const traffic = countTraffic(dht);
   dht.on("warning", (err) =>
     log.debug({ event: "dht_warning", err: err.message }),
   );
@@ -115,20 +129,77 @@ async function main(log: Logger, config: Config): Promise<void> {
   );
   cleanups.push(() => queue.stop());
 
+  // Sightings of catalogued torrents refresh their last_seen.
+  const seen = createSeenWriter(store);
+  cleanups.push(() => seen.stop());
+
   const pauseAt = config.fetch.maxQueued * SAMPLER_PAUSE_FRACTION;
+  const busy = () => queue.waiting() >= pauseAt;
   const sampler = startSampler(dht, store, (s) => queue.add(s), {
     ...config.sampler,
-    shouldPause: () => queue.waiting() >= pauseAt,
+    shouldPause: busy,
+    onAlive: (h) => seen.mark(h),
   });
   cleanups.push(() => sampler.stop());
-  const harvester = startHarvester(dht, store, (s) => queue.add(s));
+  const harvester = startHarvester(
+    dht,
+    store,
+    (s) => queue.add(s),
+    (h) => seen.mark(h),
+  );
   cleanups.push(() => harvester.stop());
 
-  const stats = startStats(
-    log,
-    { dht, store, queue, sampler, harvester },
-    config.statsIntervalMs,
+  // Freshness rechecks: look up the least recently seen entries again,
+  // drop the ones that stay peerless.
+  const rechecker = startRechecker(
+    store,
+    async (h) =>
+      (
+        await findPeers(dht, Buffer.from(h, "hex"), {
+          timeoutMs: config.fetch.lookupTimeoutMs,
+          maxPeers: 1,
+        })
+      ).length,
+    { ...config.freshness, shouldPause: busy },
   );
+  cleanups.push(() => rechecker.stop());
+
+  const sources: StatsSources = {
+    dht,
+    store,
+    queue,
+    sampler,
+    harvester,
+    traffic,
+    rechecks: rechecker.counts,
+    seen: seen.counts,
+  };
+
+  if (config.guider.enabled) {
+    const server = await createQueryServer(
+      { search: (q, limit) => search(db, q, limit) },
+      config.guider.queryPort,
+      {
+        maxResults: config.guider.maxResults,
+        maxLineBytes: config.guider.maxLineBytes,
+      },
+    );
+    cleanups.push(() => server.close());
+    const announcer = startGuiderAnnouncer(
+      dht,
+      server.port,
+      config.guider.announceIntervalMs,
+      (err) =>
+        err
+          ? log.warn({ event: "guider_announce_failed", err: err.message })
+          : log.info({ event: "guider_announced", port: server.port }),
+    );
+    cleanups.push(() => announcer.stop());
+    sources.guider = { announces: announcer.counts, queries: server.counts };
+    log.info({ event: "query_server_ready", port: server.port });
+  }
+
+  const stats = startStats(log, sources, config.statsIntervalMs);
   cleanups.push(() => stats.stop());
 }
 

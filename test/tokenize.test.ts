@@ -39,4 +39,25 @@ describe("tokenize", () => {
   it("dedupes repeated words", () => {
     expect(tokenize("the the cat the")).toEqual(["the", "cat"]);
   });
+
+  it("keeps letters in any script", () => {
+    expect(tokenize("Война и мир 1080p")).toEqual([
+      "война",
+      "и",
+      "мир",
+      "1080p",
+    ]);
+    expect(tokenize("Café ＵＢＵＮＴＵ")).toEqual(["café", "ubuntu"]);
+  });
+
+  it("splits CJK runs into character bigrams", () => {
+    expect(tokenize("進撃の巨人 Season 2")).toEqual([
+      "進撃",
+      "撃の",
+      "の巨",
+      "巨人",
+      "season",
+      "2",
+    ]);
+  });
 });
