@@ -1,10 +1,12 @@
 # Churn test on the real Mainline DHT
 
+> **Superseded by [churn-live-results-clean.md](churn-live-results-clean.md).** Coverage crawlers were running during this test and answered some of its queries, so use the clean run for the report.
+
 Run 2026-12-15T03:02:15.112Z: 36 rounds of 50 s, 5 guider slots, mean guider lifetime 3 min, replacement after a mean 2 min. Repeat with `npx tsx scripts/churn-live.ts 36 50 3 data/catalogue.db 5`.
 
 | Measure                                                | Result         |
 | ------------------------------------------------------ | -------------- |
-| Guiders started / left                                 | 39 / 39        |
+| Guiders started / left during the run                  | 39 / 34        |
 | Discovery success (found at least one online guider)   | 100.0% (36/36) |
 | Mean recall (online guiders found / online)            | 100.0%         |
 | Median discovery latency                               | 2601 ms        |
@@ -59,6 +61,10 @@ Notes:
 - All guiders and the client run on one machine and one public IP, each as its own DHT node with its own node ID and ports.
 - "Other" endpoints are announces under the guider key that this run did not make (earlier runs, or other guiders).
 - A guider that leaves does not unannounce (BEP 5 has no way to); the DHT keeps returning it until the storing nodes expire it, which is what the stale-endpoint rows measure.
-- Every guider here runs on this machine, so a query to a guider that has left is refused at once and the dead endpoints cost almost nothing (median 3 ms to an answer). Over the internet, each dead endpoint would cost a connect timeout (2 s in this client). Ten dead endpoints before an answer would then mean about 20 s.
+- Every guider here runs on this machine, so a query to a guider that has left is refused at once and the dead endpoints cost almost nothing (median 3 ms to an answer). Over the internet, each dead endpoint would cost up to a connect timeout: 2 s as set in this test, 5 s by default in the client. Ten dead endpoints before an answer would then mean about 20 to 50 s.
+- Dead endpoints tried include leftovers from earlier runs (the "other" column), not only guiders that left during this run.
+- Rounds 33-36 hit the lookup's 50-endpoint limit and stopped early, in about 0.3 s. The other rounds ran the lookup to completion (median 2.6 s), so first results arrive well before that.
+- Coverage crawlers were running on the same machine and announcing under the same key, and the client queried whatever endpoints it found. Their query counters show they answered 8 of the 36 queries, so those answers did not come from this run's guiders. Discovery recall is unaffected, because it counts only this run's guiders.
+- The client dialled `127.0.0.1` with each discovered port. Discovery went through the real DHT, but the queries never left the machine, so reaching a guider from another network is untested.
 
-Reading: discovery itself held up under heavy churn, with every online guider found in every round (median 2.6 s). The cost is stale endpoints. A guider that leaves cannot unannounce, so the DHT kept returning it, and the count grew steadily: 7 by round 6, 19 by round 18, 34 by round 36, with 39 guiders started in total. A client should query endpoints in parallel, or remember which ones failed, rather than trying them in returned order.
+Reading: discovery itself held up under heavy churn, with every online guider found in every round (median 2.6 s). The cost is stale endpoints. A guider that leaves cannot unannounce, so the DHT kept returning it, and the count grew steadily: 7 by round 6, 19 by round 18, 34 by round 36. That is every guider that had left, so no announcement expired within the 30 minutes. A client should query endpoints in parallel, or remember which ones failed, rather than trying them in returned order.

@@ -1,10 +1,12 @@
 # Churn test on the real Mainline DHT
 
+> **Superseded by [churn-live-results-clean.md](churn-live-results-clean.md).** Coverage crawlers were running during this test and answered some of its queries, so use the clean run for the report.
+
 Run 2026-12-15T02:19:30.790Z: 12 rounds of 50 s, 3 guider slots, mean guider lifetime 3 min, replacement after a mean 2 min. Repeat with `npx tsx scripts/churn-live.ts 12 50 3`.
 
 | Measure                                                | Result         |
 | ------------------------------------------------------ | -------------- |
-| Guiders started / left                                 | 7 / 7          |
+| Guiders started / left during the run                  | 7 / 4          |
 | Discovery success (found at least one online guider)   | 100.0% (12/12) |
 | Mean recall (online guiders found / online)            | 100.0%         |
 | Median discovery latency                               | 2366 ms        |
@@ -35,3 +37,5 @@ Notes:
 - All guiders and the client run on one machine and one public IP, each as its own DHT node with its own node ID and ports.
 - "Other" endpoints are announces under the guider key that this run did not make (earlier runs, or other guiders).
 - A guider that leaves does not unannounce (BEP 5 has no way to); the DHT keeps returning it until the storing nodes expire it, which is what the stale-endpoint rows measure.
+- Coverage crawlers were running on the same machine and announcing under the same key, and the client queried whatever endpoints it found. Their query counters show they answered 11 of the 12 queries, so those answers did not come from this run's guiders. Discovery recall is unaffected, because it counts only this run's guiders.
+- The client dialled `127.0.0.1` with each discovered port. Discovery went through the real DHT, but the queries never left the machine, so reaching a guider from another network is untested.

@@ -34,7 +34,8 @@ Project website (logbook, updates, results): https://lucatozzini.github.io/dht-g
 Measurement scripts:
 
 - `npx tsx scripts/coverage.ts <db> <db> [...] [-- query...]` compares the catalogues of several guiders. It reports how much of their union one, two or more guiders cover, overall and for each query.
-- `npx tsx scripts/churn-live.ts [rounds] [roundSeconds] [meanLifetimeMin] [dbFile] [slots] [outFile]` runs a churn test on the real Mainline DHT. Guiders join and leave at random while a client keeps discovering and querying them. Results go to [simulation/churn-live-results.md](simulation/churn-live-results.md).
+- `npx tsx scripts/churn-live.ts [rounds] [roundSeconds] [meanLifetimeMin] [dbFile] [slots] [outFile]` runs a churn test on the real Mainline DHT. Guiders join and leave at random while a client keeps discovering and querying them. Results of the main run: [simulation/churn-live-results-clean.md](simulation/churn-live-results-clean.md).
+- `npx tsx scripts/cold-discovery.ts [clients]` measures how long brand-new clients take to find guider endpoints.
 - `npx tsx scripts/recheck-all.ts [dbFile]` looks up every entry of a catalogue once (read-only) and reports its stale-entry rate. Results: [simulation/real-data-checks.md](simulation/real-data-checks.md).
 - `npx tsx simulation/churn.ts [seed]` is the offline churn simulation.
 

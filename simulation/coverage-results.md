@@ -17,6 +17,8 @@ Overhead per update from the same runs (final stats lines; an update is an inser
 | a      | 197         | 30 / 0                      | 390                    | 183,600                        | 211,559             |
 | b      | 222         | 20 / 0                      | 358                    | 186,129                        | 202,897             |
 
+The entry counts are lower than the catalogue sizes above (197 and 222 against 204 and 229) because the last stats line was logged shortly before the crawlers stopped. The forced rechecks count as updates, so compare runs by cost per new entry: 449 and 390 DHT queries here.
+
 Caveats: one short run. The two crawlers start in different parts of the keyspace and BEP 51 samples are local to the nodes queried, so early catalogues barely overlap. Overlap should grow with crawl time; rerun with longer crawls before drawing conclusions. The rechecks used shortened timers (`GN_RECHECK_AFTER_MS=180000`) so they would fire within the run.
 
 ## Longer run: three guiders, 40 minutes
@@ -42,6 +44,11 @@ Overhead per update, final stats lines after 40 minutes:
 | b      | 596         | 558                    | 271,843                        |
 | c      | 713         | 457                    | 243,117                        |
 
-Passive freshness worked live: guiders a and b each refreshed `last_seen` on catalogued torrents they saw again (2 and 1 rows). No rechecks were due, because with default settings nothing goes 6 hours unseen within a 40-minute run.
+Passive freshness worked live: guiders a and b refreshed `last_seen` on catalogued torrents that turned up again in BEP 51 samples (2 and 1 rows). No rechecks were due, because with default settings nothing goes 6 hours unseen within a 40-minute run.
 
-Reading: overlap did not grow between 10 and 40 minutes. It stayed at 0-1 shared torrents while each catalogue grew about 4x. Every guider is drawing a tiny sample from a far larger population, so at this crawl rate catalogue coverage scales linearly with the number of guiders asked. A client gains coverage from every guider it adds, which supports querying several guiders rather than one.
+Reading: overlap did not grow between 10 and 40 minutes. It stayed at 0-1 shared torrents while the union grew 3.6x. In this run every guider added almost entirely new torrents, which supports querying several guiders rather than one.
+
+Two limits on that reading:
+
+- Coverage is measured against the union of the guiders' own catalogues, not the whole network. All guiders together are 100% by definition, and with no overlap the 33/67/100 split follows automatically.
+- The catalogues are not uniform random samples. Hashes cluster in parts of the keyspace: in the 12-minute run, 37% (a) and 57% (b) of entries shared one first byte, the same as that guider's node ID. In this run it was 12%, 17% and 21%, again each guider's own first byte, against 0.4% if hashes were spread evenly. Low overlap may therefore come partly from how the crawler walks the DHT, and it can't be used to estimate the size of the network.
