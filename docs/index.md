@@ -13,9 +13,9 @@ BitTorrent's Mainline DHT answers exactly one question: given an info hash, whic
 
 ## Milestones
 
-| Dates                | Milestone                                                                                      |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
-| Oct 10-23, 2026      | Crawler: join the Mainline DHT, harvest info hashes, fetch metadata (BEP 9), start the logbook |
-| Oct 24 - Nov 6, 2026 | Local index and keyword search, guider discovery, midterm progress demo                        |
-| Nov 7-20, 2026       | Simulation under churn: catalogue coverage, query latency, one vs. several guiders             |
-| Nov 21 - Dec 4, 2026 | Freshness rechecks, cross-checking between guiders, final integration, report and demo         |
+| Planned dates        | Milestone                                                                                      | Status                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Oct 10-23, 2026      | Crawler: join the Mainline DHT, harvest info hashes, fetch metadata (BEP 9), start the logbook | Done                                                                                                     |
+| Oct 24 - Nov 6, 2026 | Local index and keyword search, guider discovery, midterm progress demo                        | Done (code finished Dec 4)                                                                               |
+| Nov 7-20, 2026       | Simulation under churn: catalogue coverage, query latency, one vs. several guiders             | Done (Dec 4 and 14). Coverage and latency were measured on the real network instead of simulated         |
+| Nov 21 - Dec 4, 2026 | Freshness rechecks, cross-checking between guiders, final integration, report and demo         | Done (Dec 14), except cross-checking, which was [not built](logbook/2026-12-14-live-evaluation#not-done) |
