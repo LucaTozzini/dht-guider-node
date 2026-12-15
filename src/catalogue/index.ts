@@ -18,35 +18,43 @@ export interface SearchResult {
  * old rows get the new tokens (and lose ones the new tokenizer wouldn't
  * produce). Stored in SQLite's user_version.
  */
-export const TOKENIZER_VERSION = 2;
+export const TOKENIZER_VERSION = 3;
 
-/** Scripts written without spaces between words. */
-const CJK =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-/** A run of CJK characters, or a run of letters/digits in any other script. */
-const WORDS =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+|[\p{L}\p{N}\p{M}]+/gu;
+/** A run of letters/digits in any script. */
+const WORDS = /[\p{L}\p{N}\p{M}]+/gu;
+/**
+ * A run of characters from scripts written without spaces between words.
+ * Script_Extensions, not Script, so the katakana long-vowel mark "ー"
+ * (script Common) stays inside its word.
+ */
+const CJK_RUN = /([\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Hang}]+)/u;
 
 /**
  * NFKC-normalise, lowercase, and split into letter/digit runs in any
  * script, deduped. Numbers are kept as tokens ("24.04" -> "24", "04").
  * CJK runs have no word boundaries, so they become overlapping character
  * bigrams ("進撃の巨人" -> "進撃", "撃の", "の巨", "巨人"); a single CJK
- * character stays a token of its own. Queries are tokenized the same way,
- * so any CJK substring of two or more characters finds the name.
+ * character stays a token of its own. Latin or digits glued to CJK
+ * ("1080P超清") are split off as their own tokens. Queries are tokenized
+ * the same way, so any CJK substring of two or more characters finds
+ * the name.
  */
 export function tokenize(text: string): string[] {
   const tokens = new Set<string>();
   for (const [word] of text.normalize("NFKC").toLowerCase().matchAll(WORDS)) {
-    if (!CJK.test(word)) {
-      tokens.add(word);
-      continue;
-    }
-    const chars = [...word];
-    if (chars.length === 1) tokens.add(word);
-    for (let i = 0; i + 1 < chars.length; i++) {
-      tokens.add(chars[i]! + chars[i + 1]!);
-    }
+    // split() with a capture group alternates non-CJK and CJK parts.
+    word.split(CJK_RUN).forEach((part, i) => {
+      if (!part) return;
+      if (i % 2 === 0) {
+        tokens.add(part);
+        return;
+      }
+      const chars = [...part];
+      if (chars.length === 1) tokens.add(part);
+      for (let j = 0; j + 1 < chars.length; j++) {
+        tokens.add(chars[j]! + chars[j + 1]!);
+      }
+    });
   }
   return [...tokens];
 }

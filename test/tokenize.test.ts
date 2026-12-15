@@ -60,4 +60,19 @@ describe("tokenize", () => {
       "2",
     ]);
   });
+
+  // Both from real catalogue names.
+  it("keeps the katakana long-vowel mark inside its word", () => {
+    expect(tokenize("ジョガー")).toEqual(["ジョ", "ョガ", "ガー"]);
+  });
+
+  it("splits Latin and digits off CJK they are glued to", () => {
+    expect(tokenize("HBF中最火1080P超清")).toEqual([
+      "hbf",
+      "中最",
+      "最火",
+      "1080p",
+      "超清",
+    ]);
+  });
 });

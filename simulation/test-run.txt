@@ -1,0 +1,58 @@
+Full test suite, 2026-12-15T02:39Z, node v24.4.1, after the tokenizer fix (TOKENIZER_VERSION 3).
+
+ RUN  v5.0.5 C:/Users/luca_/GitHub/dht-guider-node
+
+ ✓ test/sampler.test.ts > startSampler > turns sample_infohashes replies into sightings and crawls the returned nodes 10ms
+ ✓ test/query.test.ts > query protocol > returns ranked matches for a query 15ms
+ ✓ test/query.test.ts > query protocol > returns ranked single-token matches in name order 26ms
+ ✓ test/query.test.ts > query protocol > returns an empty array for an unknown keyword 5ms
+ ✓ test/query.test.ts > query protocol > answers a malformed line with an error and keeps the connection open 10ms
+ ✓ test/query.test.ts > query protocol > rejects on connection refused with a clear error 7ms
+ ✓ test/store-fields.test.ts > catalogue store new fields > round-trips files, totalSize, firstSeen and lastSeen 10ms
+ ✓ test/store-fields.test.ts > catalogue store new fields > defaults the new fields for an old-shape add 3ms
+ ✓ test/store-fields.test.ts > catalogue store new fields > returns undefined for an unknown info hash 2ms
+ ✓ test/store-fields.test.ts > catalogue store new fields > all() returns every stored row 2ms
+ ✓ test/index.test.ts > keyword index over the seed > single-token query returns every matching entry, name order 24ms
+ ✓ test/index.test.ts > keyword index over the seed > multi-token query ANDs the tokens, best matches first 14ms
+ ✓ test/index.test.ts > keyword index over the seed > carries totalSize through to the results 14ms
+ ✓ test/index.test.ts > keyword index over the seed > returns [] for an unknown keyword and for an empty query 11ms
+ ✓ test/index.test.ts > keyword index over the seed > reindexing is idempotent 26ms
+ ✓ test/store.test.ts > catalogue store > stores each info hash once 10ms
+ ✓ test/node-state.test.ts > saveState > keeps previously saved nodes when the routing table is nearly empty 18ms
+ ✓ test/parse-files.test.ts > parseInfo file lists > returns a single file for a single-file torrent 6ms
+ ✓ test/parse-files.test.ts > parseInfo file lists > returns every file for a multi-file torrent 2ms
+ ✓ test/parse-files.test.ts > parseInfo file lists > rejects metadata that doesn't match the info hash 2ms
+ ✓ test/parse-files.test.ts > parseInfo file lists > rejects an info dict with neither length nor files 1ms
+ ✓ test/filter.test.ts > createNameFilter > blocks names containing a listed word, in any case 5ms
+ ✓ test/tokenize.test.ts > tokenize > lowercases tokens 4ms
+ ✓ test/tokenize.test.ts > tokenize > splits on punctuation 0ms
+ ✓ test/tokenize.test.ts > tokenize > keeps numbers as tokens 1ms
+ ✓ test/tokenize.test.ts > tokenize > splits on hyphens and slashes 0ms
+ ✓ test/tokenize.test.ts > tokenize > returns [] for an empty string 0ms
+ ✓ test/tokenize.test.ts > tokenize > returns [] for punctuation only 0ms
+ ✓ test/tokenize.test.ts > tokenize > dedupes repeated words 0ms
+ ✓ test/tokenize.test.ts > tokenize > keeps letters in any script 2ms
+ ✓ test/tokenize.test.ts > tokenize > splits CJK runs into character bigrams 1ms
+ ✓ test/tokenize.test.ts > tokenize > keeps the katakana long-vowel mark inside its word 0ms
+ ✓ test/tokenize.test.ts > tokenize > splits Latin and digits off CJK they are glued to 0ms
+ ✓ test/discovery.test.ts > guiderKey > is the stable 20-byte SHA-1 of the guider-v1 constant 4ms
+ ✓ test/discovery.test.ts > announceGuider > announces the guider key with the given port 1ms
+ ✓ test/discovery.test.ts > announceGuider > rejects when the announce fails 2ms
+ ✓ test/discovery.test.ts > findGuiders > looks up the guider key and returns the peers found 1ms
+ ✓ test/discovery.test.ts > guider discovery on a local test net > two guiders announce, client lookup returns both endpoints 23ms
+ ✓ test/fetcher.test.ts > fetchMetadata > downloads and verifies a torrent's metadata from a peer 54ms
+ ✓ test/fetcher.test.ts > fetchMetadata > rejects a peer that answers for a different torrent 10ms
+ ✓ test/freshness.test.ts > indexed store > makes new entries searchable at once and drops removed ones 12ms
+ ✓ test/freshness.test.ts > freshness rechecks > refreshes live entries, removes long-dead ones, keeps recently seen ones 4ms
+ ✓ test/harvester.test.ts > startHarvester > forwards new info hashes and skips catalogued ones 2ms
+ ✓ test/parse.test.ts > parseInfoDict > returns the name of metadata that matches the info hash 2ms
+ ✓ test/parse.test.ts > parseInfoDict > rejects metadata that doesn't match the info hash 1ms
+ ✓ test/query.test.ts > query protocol > rejects when the guider never answers 503ms
+ ✓ test/query.test.ts > query protocol > returns at most maxResults hits 2ms
+ ✓ test/query.test.ts > query protocol > disconnects a client whose line exceeds maxLineBytes 2ms
+
+ Test Files  14 passed (14)
+      Tests  48 passed (48)
+   Start at  18:39:40
+   Duration  916ms (tests 44%, import 39%, transform 9%, worker 7%)
+

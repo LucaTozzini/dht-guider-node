@@ -1,8 +1,9 @@
 // Churn test on the real Mainline DHT.
 //
-// Usage: npx tsx scripts/churn-live.ts [rounds] [roundSeconds] [meanLifetimeMin] [dbFile]
+// Usage: npx tsx scripts/churn-live.ts [rounds] [roundSeconds] [meanLifetimeMin] [dbFile] [slots] [outFile]
 // Defaults: 20 rounds of 60 s, mean guider lifetime 10 min,
-// dbFile = data/catalogue.db (falls back to the test seed if missing).
+// dbFile = data/catalogue.db (falls back to the test seed if missing),
+// 3 guider slots, outFile = churn-live-results.md in simulation/.
 //
 // Runs SLOTS guiders and one client in this process, each a separate DHT
 // node bootstrapped from the public Mainline routers. Guiders serve the
@@ -46,13 +47,16 @@ const ROUNDS = Number(process.argv[2] ?? 20);
 const ROUND_S = Number(process.argv[3] ?? 60);
 const MEAN_LIFETIME_MIN = Number(process.argv[4] ?? 10);
 const DB_FILE = process.argv[5] ?? "data/catalogue.db";
-const SLOTS = 3;
+const SLOTS = Number(process.argv[6] ?? 3);
 const MEAN_REJOIN_MIN = 2;
 const REANNOUNCE_S = 5 * 60;
 const UDP_BASE = 50400;
 const QUERY = "linux";
 const OUT = fileURLToPath(
-  new URL("../simulation/churn-live-results.md", import.meta.url),
+  new URL(
+    `../simulation/${process.argv[7] ?? "churn-live-results.md"}`,
+    import.meta.url,
+  ),
 );
 
 interface Guider {
@@ -245,7 +249,7 @@ writeFileSync(
   OUT,
   `# Churn test on the real Mainline DHT
 
-Run ${new Date().toISOString()}: ${summary.rounds} rounds of ${ROUND_S} s, ${SLOTS} guider slots, mean guider lifetime ${MEAN_LIFETIME_MIN} min, replacement after a mean ${MEAN_REJOIN_MIN} min. Repeat with \`npx tsx scripts/churn-live.ts ${ROUNDS} ${ROUND_S} ${MEAN_LIFETIME_MIN}\`.
+Run ${new Date().toISOString()}: ${summary.rounds} rounds of ${ROUND_S} s, ${SLOTS} guider slots, mean guider lifetime ${MEAN_LIFETIME_MIN} min, replacement after a mean ${MEAN_REJOIN_MIN} min. Repeat with \`npx tsx scripts/churn-live.ts ${ROUNDS} ${ROUND_S} ${MEAN_LIFETIME_MIN} ${DB_FILE} ${SLOTS}\`.
 
 | Measure | Result |
 |---|---|
